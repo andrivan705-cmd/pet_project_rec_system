@@ -8,8 +8,10 @@ Original file is located at
 """
 
 from datetime import datetime
-from pydantic import BaseModel
 from typing import Optional
+
+from pydantic import BaseModel
+
 
 class UserGet(BaseModel):
     """
@@ -25,6 +27,7 @@ class UserGet(BaseModel):
     - os: операционная система устройства пользователя
     - source: источник регистрации или привлечения пользователя.
     """
+
     id: int
     gender: int
     age: int
@@ -63,6 +66,7 @@ class FeedGet(BaseModel):
     - action: тип действия
     - time: дата и время совершения действия в формате datetime.
     """
+
     user_id: int
     post_id: int
     user: UserGet

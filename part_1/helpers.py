@@ -7,12 +7,12 @@ Original file is located at
     https://colab.research.google.com/drive/1AI-C_lrHe-VTJwGGHA_IMh3Lav84HWBK
 """
 
-from psycopg2.extras import DictCursor
-from database import postgres_connection
 from typing import List, Optional
-from psycopg2.extensions import connection
 
-from models import User, Post, Feed
+from models import Feed, Post, User
+from psycopg2.extensions import connection
+from psycopg2.extras import DictCursor
+
 
 def get_user(conn: connection, user_id: int) -> Optional[User]:
     """
@@ -21,13 +21,13 @@ def get_user(conn: connection, user_id: int) -> Optional[User]:
     Возвращает объект User, если пользователь найден.
     Если пользователь с таким id отсутствует — возвращает None.
     """
-    # TODO: Написать SQL-запрос для получения пользователя по user_id
-    query = "select id, gender, age, country, city, exp_group, os, source from public.user where id = %s" #WHERE id = %s — безопасный способ отфильтровать строки по id, где %s служит маркером для подстановки значения из кода
-
+    query = (
+        "SELECT id, gender, age, country, city, exp_group, os, source "
+        "FROM public.user WHERE id = %s"
+    )
 
     with conn.cursor(cursor_factory=DictCursor) as cur:
-        cur.execute(query, (user_id,)) #Запись (user_id,) — это кортеж (tuple) в Python, содержащий одно значение user_id.
-        #Метод cur.execute(query, params) из psycopg2 ожидает второй аргумент в виде последовательности (list, tuple, dict и т. п.), содержащей значения для подстановки в запрос (%s).
+        cur.execute(query, (user_id,))
         row = cur.fetchone()
 
         # TODO: Преобразовать результат в объект User, если строка найдена
@@ -60,12 +60,11 @@ def get_feed(
     conn: connection, user_id: int = None, post_id: int = None, limit: int = 10
 ) -> List[Feed]:
     """
-    Получает список действий пользователей с постами, включая данные о пользователях и постах.
+    Получает список действий вместе с данными о пользователях и постах.
 
     - Необходимо указать хотя бы один фильтр: user_id или post_id.
     - Возвращает не более `limit` записей.
     - Действия сортируются по времени: от самых свежих к более старым.
-    - Используется для получения последних активностей пользователя или взаимодействий с постом.
     """
     if user_id is None and post_id is None:
         raise ValueError("Необходимо указать хотя бы user_id или post_id")
@@ -76,35 +75,35 @@ def get_feed(
     # - сортировка по времени (DESC)
     # - ограничение по LIMIT
 
-    #Ниже реализация фильтрации по user_id / post_id
+    # Ниже реализация фильтрации по user_id / post_id
     params = []
     where_parts = []
 
     if user_id is not None:
-        #Если user_id задан (не None), добавляем в where_parts строку "fa.user_id = %s"
-        where_parts.append("fa.user_id = %s") #В params кладём само значение user_id — оно позже подставится вместо %s
+        where_parts.append("fa.user_id = %s")
         params.append(user_id)
 
     if post_id is not None:
         where_parts.append("fa.post_id = %s")
         params.append(post_id)
 
-    where_clause = " AND ".join(where_parts) #join() склеивает элементы where_parts через " AND "
+    where_clause = " AND ".join(
+        where_parts
+    )  # join() склеивает элементы where_parts через " AND "
     if where_clause:
         where_clause = "WHERE " + where_clause
 
     # f используем из-за того, что присутствует {where_clause}
     query = f"""
-        SELECT fa.user_id,fa.post_id,u.id AS user_id, u.gender, u.age, u.country, u.city, u.exp_group, u.os, u.source,p.id AS post_id, p.text, p.topic,fa.action,fa.time
+        SELECT fa.user_id,fa.post_id,fa.action,fa.time,
+        u.gender, u.age, u.country, u.city, u.exp_group, u.os, u.source,
+        p.text, p.topic
         FROM public.feed_action fa
         JOIN public.user u ON fa.user_id = u.id
         JOIN public.post p ON fa.post_id = p.id
         {where_clause}
         ORDER BY fa.time DESC
         LIMIT %s
-
-
-
         """
     params.append(limit)
     result = []
@@ -120,31 +119,29 @@ def get_feed(
         for row in rows:
             # Создаём объект User из данных пользователя
             user = User(
-                id=row['user_id'],
-                gender=row['gender'],
-                age=row['age'],
-                country=row['country'],
-                city=row['city'],
-                exp_group=row['exp_group'],
-                os=row['os'],
-                source=row['source']
+                id=row["user_id"],
+                gender=row["gender"],
+                age=row["age"],
+                country=row["country"],
+                city=row["city"],
+                exp_group=row["exp_group"],
+                os=row["os"],
+                source=row["source"],
             )
 
             # Создаём объект Post из данных поста
             post = Post(
-                id=row['post_id'],
-                text=row['text'],
-                topic=row['topic']
+                id=row["post_id"], text=row["text"], topic=row["topic"]
             )
 
             # Создаём объект Feed и добавляем в результат
             feed = Feed(
-                user_id=row['user_id'],
-                post_id=row['post_id'],
+                user_id=row["user_id"],
+                post_id=row["post_id"],
                 user=user,
                 post=post,
-                action=row['action'],
-                time=row['time']
+                action=row["action"],
+                time=row["time"],
             )
             result.append(feed)
 
@@ -166,16 +163,15 @@ def get_recommended_feed(conn: connection, id: int, limit: int) -> List[Post]:
         limit (int): количество постов в выдаче.
 
     Возвращает:
-        List[Post]: список объектов Post, отсортированных по убыванию популярности.
+        List[Post]: посты в порядке убывания популярности.
     """
-    # TODO: Написать SQL-запрос для выбора top-N постов с наибольшим числом лайков
     query = """
         SELECT p.id, p.text, p.topic
         FROM public.post p
         JOIN public.feed_action fa ON p.id = fa.post_id
         WHERE fa.action = 'like'
         GROUP BY p.id
-        ORDER BY COUNT(fa.action) DESC
+        ORDER BY COUNT(fa.action) DESC, p.id
         LIMIT %s
     """
 
@@ -184,8 +180,7 @@ def get_recommended_feed(conn: connection, id: int, limit: int) -> List[Post]:
         rows = cur.fetchall()
 
         # TODO: Преобразовать строки в список объектов Post
-        return [Post(
-        id=row['id'],
-        text=row['text'],
-        topic=row['topic']
-    ) for row in rows]
+        return [
+            Post(id=row["id"], text=row["text"], topic=row["topic"])
+            for row in rows
+        ]

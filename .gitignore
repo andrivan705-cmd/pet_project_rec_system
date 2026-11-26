@@ -1,0 +1,25 @@
+# Секреты и пароли (НИКОГДА не попадают на GitHub)
+.env
+.env.*
+!.env.example
+
+# Тексты заданий курса
+tasks_*.md
+
+# Виртуальное окружение Python и кэш
+venv/
+.venv/
+/part_2/venv activate.txt
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+anaconda_projects/
+
+# Тяжёлые файлы данных и обученных моделей
+*.csv
+*.parquet
+*.cbm
+*.pt
+*.pkl
